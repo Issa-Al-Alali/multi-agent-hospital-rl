@@ -1,7 +1,8 @@
 # evaluate.py
 from hospital_env import SimpleHospitalEnv
-from ensemble import SimpleEnsemble
-from stable_baselines3 import PPO
+from ensemble_voting import VotingEnsemble
+from ensemble_stacking import StackingEnsemble
+from stable_baselines3 import PPO, A2C, DQN
 import numpy as np
 
 def test_agent(agent, agent_name, num_episodes=20):
@@ -17,10 +18,7 @@ def test_agent(agent, agent_name, num_episodes=20):
         done = False
         
         while not done:
-            if isinstance(agent, SimpleEnsemble):
-                action, _ = agent.predict(obs)
-            else:
-                action, _ = agent.predict(obs, deterministic=True)
+            action, _ = agent.predict(obs, deterministic=True)
             
             obs, _, done, _, info = env.step(action)
         
@@ -42,18 +40,24 @@ if __name__ == "__main__":
     print("="*60 + "\n")
     
     # Load agents
-    utilitarian = PPO.load('models/utilitarian_agent')
-    egalitarian = PPO.load('models/egalitarian_agent')
-    efficient = PPO.load('models/efficient_agent')
-    ensemble = SimpleEnsemble()
+    try:
+        ppo_agent = PPO.load('models/PPO_agent')
+        a2c_agent = A2C.load('models/A2C_agent')
+        dqn_agent = DQN.load('models/DQN_agent')
+        voting_ens = VotingEnsemble()
+        stacking_ens = StackingEnsemble()
+    except Exception as e:
+        print(f"Error loading models: {e}")
+        exit()
     
     # Test each
     results = []
     for agent, name in [
-        (utilitarian, 'Utilitarian'),
-        (egalitarian, 'Egalitarian'),
-        (efficient, 'Efficient'),
-        (ensemble, 'ENSEMBLE')
+        (ppo_agent, 'PPO'),
+        (a2c_agent, 'A2C'),
+        (dqn_agent, 'DQN'),
+        (voting_ens, 'VotingEnsemble'),
+        (stacking_ens, 'StackingEnsemble')
     ]:
         print(f"Testing {name}...")
         result = test_agent(agent, name)

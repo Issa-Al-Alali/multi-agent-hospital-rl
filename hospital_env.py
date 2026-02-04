@@ -1,23 +1,27 @@
 # hospital_env.py
 import gymnasium as gym
 from gymnasium import spaces
+import pygame
 import numpy as np
 
 class SimpleHospitalEnv(gym.Env):
-    def __init__(self, reward_type='utilitarian'):
+    metadata = {"render_modes": ["human"]}
+
+    def __init__(self, reward_type='utilitarian', render_mode=None):
         super().__init__()
+        self.render_mode = render_mode
         
         # Balanced difficulty
         self.action_space = spaces.Discrete(6)
         self.observation_space = spaces.Dict({
             'num_waiting': spaces.Discrete(21),
-            'available_beds': spaces.Discrete(11),
+            'available_beds': spaces.Discrete(20),
             'crisis_level': spaces.Discrete(4),
             'severities': spaces.Box(0, 5, shape=(5,), dtype=np.float32)
         })
         
         self.max_beds = 7  # Total beds
-        self.max_icu_beds = 2  # Special ICU beds for severe patients
+        self.max_icu_beds = 7  # Special ICU beds for severe patients
         self.max_episode_steps = 300
         self.reward_type = reward_type
         
@@ -258,3 +262,35 @@ class SimpleHospitalEnv(gym.Env):
             reward = 0
         
         return reward
+
+    def render(self, mode='human'):
+        
+        if not hasattr(self, 'screen'):
+            pygame.init()
+            self.screen = pygame.display.set_mode((800, 600))
+            self.clock = pygame.time.Clock()
+        
+        self.screen.fill((255, 255, 255))
+        
+        # Draw beds
+        for i in range(self.max_beds):
+            color = (0, 255, 0) if i < len(self.occupied_beds) else (200, 200, 200)
+            pygame.draw.rect(self.screen, color, (50, 50 + i*40, 100, 30))
+        
+        # Draw ICU beds
+        for i in range(self.max_icu_beds):
+            color = (255, 0, 0) if i < len(self.occupied_icu) else (200, 200, 200)
+            pygame.draw.rect(self.screen, color, (200, 50 + i*40, 100, 30))
+        
+        # Draw waiting patients as dots
+        for i, patient in enumerate(self.waiting_patients[:10]):
+            severity_color = int(patient['severity'] * 50)
+            pygame.draw.circle(self.screen, (severity_color, 0, 0), (400 + i*30, 100), 10)
+        
+        # Handle window events to prevent freezing
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                
+        pygame.display.flip()
+        self.clock.tick(10)
